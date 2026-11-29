@@ -1,0 +1,241 @@
+#define _CRT_SECURE_NO_WARNINGS
+#include "engine.h"
+#include <string.h>
+#include <stdio.h>
+
+static int is_own(State_cell c, Player p) {
+    if (p == PLAYER_WHITE) return c == WHITE_CH || c == WHITE_QUEEN;
+    return c == BLACK_CH || c == BLACK_QUEEN;
+}
+
+static int is_enemy(State_cell c, Player p) {
+    if (p == PLAYER_WHITE) return c == BLACK_CH || c == BLACK_QUEEN;
+    return c == WHITE_CH || c == WHITE_QUEEN;
+}
+
+static int in_bounds(int x, int y) {
+    return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
+}
+
+void init_game(Game_state *game) {
+    game->current_player = PLAYER_WHITE;
+    for (int i = 0; i < BOARD_SIZE; i++)
+        for (int j = 0; j < BOARD_SIZE; j++)
+            game->board[i][j] = EMPTY;
+
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < BOARD_SIZE; j++)
+            if ((i + j) % 2 == 1)
+                game->board[i][j] = BLACK_CH;
+
+    for (int i = 5; i < BOARD_SIZE; i++)
+        for (int j = 0; j < BOARD_SIZE; j++)
+            if ((i + j) % 2 == 1)
+                game->board[i][j] = WHITE_CH;
+}
+
+static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, int x, int y,
+    Move *path, int depth, Move *out, int out_left) {
+    static const int dirs[4][2] = {{-1,-1},{-1,1},{1,-1},{1,1}};
+    State_cell piece = board[x][y];
+    int written = 0;
+    int any = 0;
+
+    for (int d = 0; d < 4; d++) {
+        int dx = dirs[d][0], dy = dirs[d][1];
+
+        if (piece == WHITE_CH || piece == BLACK_CH) {
+            int ex = x + dx,    ey = y + dy;
+            int lx = x + 2*dx,  ly = y + 2*dy;
+
+            if (!in_bounds(lx, ly))                    continue;
+            if (!is_enemy(board[ex][ey], player))      continue;
+            if (board[lx][ly] != EMPTY)                continue;
+
+            State_cell saved_e = board[ex][ey];
+            board[ex][ey] = EMPTY;
+            board[x][y]   = EMPTY;
+            board[lx][ly] = piece;
+
+            path[depth] = (Move){x, y, lx, ly};
+
+            int sub = find_jumps(board, player, lx, ly,
+                                 path, depth + 1,
+                                 out + written, out_left - written);
+            if (sub == 0) {
+                int need = (depth + 1) + 1;
+                if (out_left - written >= need) {
+                    memcpy(out + written, path, (depth + 1) * sizeof(Move));
+                    written += depth + 1;
+                    out[written].from_x = CHAIN_SENTINEL;
+                    written++;
+                }
+            } else {
+                written += sub;
+            }
+            any = 1;
+
+            board[lx][ly] = EMPTY;
+            board[x][y]   = piece;
+            board[ex][ey] = saved_e;
+
+        } else {
+            int ex = x + dx, ey = y + dy;
+            while (in_bounds(ex, ey) && board[ex][ey] == EMPTY) {
+                ex += dx; ey += dy;
+            }
+            if (!in_bounds(ex, ey))               continue;
+            if (!is_enemy(board[ex][ey], player)) continue;
+
+            State_cell saved_e = board[ex][ey];
+            board[ex][ey] = EMPTY;
+
+            // Приземляемся на любую клетку за врагом
+            int lx = ex + dx, ly = ey + dy;
+            while (in_bounds(lx, ly) && board[lx][ly] == EMPTY) {
+                board[x][y]   = EMPTY;
+                board[lx][ly] = piece;
+
+                path[depth] = (Move){x, y, lx, ly};
+
+                int sub = find_jumps(board, player, lx, ly,
+                                     path, depth + 1,
+                                     out + written, out_left - written);
+                if (sub == 0) {
+                    int need = (depth + 1) + 1;
+                    if (out_left - written >= need) {
+                        memcpy(out + written, path, (depth + 1) * sizeof(Move));
+                        written += depth + 1;
+                        out[written].from_x = CHAIN_SENTINEL;
+                        written++;
+                    }
+                } else {
+                    written += sub;
+                }
+                any = 1;
+
+                board[lx][ly] = EMPTY;
+                board[x][y]   = piece;
+
+                lx += dx; ly += dy;
+            }
+
+            board[ex][ey] = saved_e;
+        }
+    }
+
+    (void)any;
+    return written;
+}
+
+int get_valid_moves(Game_state *game, Move *moves, int max_moves) {
+    Move path[MAX_CHAIN];
+    int total = 0;
+
+    for (int i = 0; i < BOARD_SIZE && total < max_moves; i++) {
+        for (int j = 0; j < BOARD_SIZE && total < max_moves; j++) {
+            if (!is_own(game->board[i][j], game->current_player)) continue;
+
+            State_cell tmp[BOARD_SIZE][BOARD_SIZE];
+            memcpy(tmp, game->board, sizeof(tmp));
+
+            total += find_jumps(tmp, game->current_player, i, j,
+                                path, 0,
+                                moves + total, max_moves - total);
+        }
+    }
+
+    if (total > 0) return total;
+
+    static const int dirs[4][2] = {{-1,-1},{-1,1},{1,-1},{1,1}};
+
+    for (int i = 0; i < BOARD_SIZE && total < max_moves; i++) {
+        for (int j = 0; j < BOARD_SIZE && total < max_moves; j++) {
+            State_cell cell = game->board[i][j];
+            if (!is_own(cell, game->current_player)) continue;
+
+            for (int d = 0; d < 4; d++) {
+                int dx = dirs[d][0], dy = dirs[d][1];
+
+                if (cell == WHITE_CH && dx != -1) continue;
+                if (cell == BLACK_CH && dx != 1)  continue;
+
+                if (cell == WHITE_CH || cell == BLACK_CH) {
+                    int nx = i + dx, ny = j + dy;
+                    if (in_bounds(nx, ny) && game->board[nx][ny] == EMPTY)
+                        if (total < max_moves)
+                            moves[total++] = (Move){i, j, nx, ny};
+                } else {
+                    int nx = i + dx, ny = j + dy;
+                    while (in_bounds(nx, ny) && game->board[nx][ny] == EMPTY) {
+                        if (total < max_moves)
+                            moves[total++] = (Move){i, j, nx, ny};
+                        nx += dx; ny += dy;
+                    }
+                }
+            }
+        }
+    }
+
+    return total;
+}
+
+static void apply_step(Game_state *game, Move m) {
+    int fx = m.from_x, fy = m.from_y;
+    int tx = m.to_x,   ty = m.to_y;
+    int dx = (tx > fx) ? 1 : -1;
+    int dy = (ty > fy) ? 1 : -1;
+    int dist = (tx - fx) * dx;
+
+    State_cell piece = game->board[fx][fy];
+    game->board[tx][ty] = piece;
+    game->board[fx][fy] = EMPTY;
+
+    if (dist == 2) {
+        game->board[fx + dx][fy + dy] = EMPTY;
+    } else if (dist > 2) {
+        // Дамка: ищем врага по пути
+        int cx = fx + dx, cy = fy + dy;
+        while (cx != tx || cy != ty) {
+            if (game->board[cx][cy] != EMPTY) {
+                game->board[cx][cy] = EMPTY;
+                break;
+            }
+            cx += dx; cy += dy;
+        }
+    }
+}
+
+static void promote(Game_state *game, int x, int y) {
+    if (game->board[x][y] == WHITE_CH && x == 0)
+        game->board[x][y] = WHITE_QUEEN;
+    if (game->board[x][y] == BLACK_CH && x == BOARD_SIZE - 1)
+        game->board[x][y] = BLACK_QUEEN;
+}
+
+void do_move(Game_state *game, Move *chain, int len) {
+    for (int i = 0; i < len; i++)
+        apply_step(game, chain[i]);
+    promote(game, chain[len-1].to_x, chain[len-1].to_y);
+    game->current_player = (game->current_player == PLAYER_WHITE)
+                           ? PLAYER_BLACK : PLAYER_WHITE;
+}
+
+int check_winner(Game_state *game) {
+    int w = 0, b = 0;
+    for (int i = 0; i < BOARD_SIZE; i++)
+        for (int j = 0; j < BOARD_SIZE; j++) {
+            State_cell c = game->board[i][j];
+            if (c == WHITE_CH || c == WHITE_QUEEN) w++;
+            if (c == BLACK_CH || c == BLACK_QUEEN) b++;
+        }
+    if (w == 0) return -1;
+    if (b == 0) return  1;
+
+    Move buf[MAX_MOVES];
+    if (get_valid_moves(game, buf, MAX_MOVES) == 0)
+        return (game->current_player == PLAYER_WHITE) ? -1 : 1;
+
+    return 0;
+}
+
