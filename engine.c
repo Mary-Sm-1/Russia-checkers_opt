@@ -128,7 +128,7 @@ static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, 
     return written;
 }
 
-int get_valid_moves(Game_state *game, Move *moves, int max_moves) {
+int get_valid_moves(Game_state* game, Move* moves, int max_moves) {
     Move path[MAX_CHAIN];
     int total = 0;
 
@@ -136,18 +136,15 @@ int get_valid_moves(Game_state *game, Move *moves, int max_moves) {
         for (int j = 0; j < BOARD_SIZE && total < max_moves; j++) {
             if (!is_own(game->board[i][j], game->current_player)) continue;
 
-            State_cell tmp[BOARD_SIZE][BOARD_SIZE];
-            memcpy(tmp, game->board, sizeof(tmp));
-
-            total += find_jumps(tmp, game->current_player, i, j,
-                                path, 0,
-                                moves + total, max_moves - total);
+            total += find_jumps(game->board, game->current_player, i, j,
+                path, 0,
+                moves + total, max_moves - total);
         }
     }
 
     if (total > 0) return total;
 
-    static const int dirs[4][2] = {{-1,-1},{-1,1},{1,-1},{1,1}};
+    static const int dirs[4][2] = { {-1,-1},{-1,1},{1,-1},{1,1} };
 
     for (int i = 0; i < BOARD_SIZE && total < max_moves; i++) {
         for (int j = 0; j < BOARD_SIZE && total < max_moves; j++) {
@@ -164,12 +161,13 @@ int get_valid_moves(Game_state *game, Move *moves, int max_moves) {
                     int nx = i + dx, ny = j + dy;
                     if (in_bounds(nx, ny) && game->board[nx][ny] == EMPTY)
                         if (total < max_moves)
-                            moves[total++] = (Move){i, j, nx, ny};
-                } else {
+                            moves[total++] = (Move){ i, j, nx, ny };
+                }
+                else {
                     int nx = i + dx, ny = j + dy;
                     while (in_bounds(nx, ny) && game->board[nx][ny] == EMPTY) {
                         if (total < max_moves)
-                            moves[total++] = (Move){i, j, nx, ny};
+                            moves[total++] = (Move){ i, j, nx, ny };
                         nx += dx; ny += dy;
                     }
                 }
