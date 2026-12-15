@@ -28,8 +28,6 @@ void enable_ai_logging(int enable) {
 }
 
 // ==================== ОЦЕНКА ПОЗИЦИИ ====================
-// Положительное значение - лучше для белых
-// Отрицательное значение - лучше для черных
 int evaluate_position(Game_state* game) {
     int score = 0;
     int white_count = 0;
@@ -69,7 +67,6 @@ int evaluate_position(Game_state* game) {
     }
 
     score += (white_count - black_count) * 50;
-
     score += (white_queens - black_queens) * 150;
 
     return score;
@@ -81,7 +78,6 @@ static int in_bounds(int x, int y) {
     return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
 }
 
-// Проверяет, находится ли дамка под угрозой взятия
 int is_queen_under_attack(Game_state* state, int x, int y, int is_white) {
     int dirs[4][2] = { {-1,-1}, {-1,1}, {1,-1}, {1,1} };
 
@@ -96,7 +92,6 @@ int is_queen_under_attack(Game_state* state, int x, int y, int is_white) {
             State_cell cell = state->board[enemy_x][enemy_y];
 
             if (cell != EMPTY) {
-                // Проверяем, может ли враг побить нашу дамку
                 if ((is_white && (cell == BLACK_CH || cell == BLACK_QUEEN)) ||
                     (!is_white && (cell == WHITE_CH || cell == WHITE_QUEEN))) {
 
@@ -117,7 +112,6 @@ int is_queen_under_attack(Game_state* state, int x, int y, int is_white) {
     return 0;
 }
 
-// Проверяет, безопасен ли ход (не приведет ли к потере фигуры)
 int is_safe_move(Game_state* state, Move move) {
     Game_state test_state = *state;
     do_move(&test_state, &move, 1);
@@ -162,15 +156,13 @@ int is_safe_move(Game_state* state, Move move) {
     }
 }
 
-// ==================== АЛГОРИТМ МИНИМАКС ====================
-// is_maximizing = 1 - ход белых (ищут максимум)
-// is_maximizing = 0 - ход черных (ищут минимум)
-int minimax(Game_state* state, int depth, int max_depth, int is_maximizing) {
+// ==================== АЛГОРИТМ МИНИМАКС (С АЛЬФА-БЕТА) ====================
+int minimax(Game_state* state, int depth, int max_depth, int is_maximizing, int alpha, int beta) {
     minimax_calls++;
 
     int winner = check_winner(state);
-    if (winner == 1) return 100000 - depth;   
-    if (winner == -1) return -100000 + depth;  
+    if (winner == 1) return 100000 - depth;
+    if (winner == -1) return -100000 + depth;
 
     if (depth >= max_depth) {
         leaf_evaluations++;
@@ -182,10 +174,10 @@ int minimax(Game_state* state, int depth, int max_depth, int is_maximizing) {
 
     if (move_count == 0) {
         if (state->current_player == PLAYER_WHITE) {
-            return -100000 + depth;  
+            return -100000 + depth;
         }
         else {
-            return 100000 - depth;  
+            return 100000 - depth;
         }
     }
 
@@ -216,28 +208,26 @@ int minimax(Game_state* state, int depth, int max_depth, int is_maximizing) {
                 Game_state new_state = *state;
                 do_move(&new_state, temp_chain, len);
 
-                int score = minimax(&new_state, depth + 1, max_depth, 0);
+                int score = minimax(&new_state, depth + 1, max_depth, 0, alpha, beta);
 
-                if (score > best_score) {
-                    best_score = score;
-                }
+                if (score > best_score) best_score = score;
+                if (best_score > alpha) alpha = best_score;
+                if (beta <= alpha) break;
             }
         }
         else {
-            // Обычные ходы
             for (int k = 0; k < move_count; k++) {
                 Game_state new_state = *state;
                 do_move(&new_state, &moves[k], 1);
 
-                int score = minimax(&new_state, depth + 1, max_depth, 0);
+                int score = minimax(&new_state, depth + 1, max_depth, 0, alpha, beta);
 
-                if (score > best_score) {
-                    best_score = score;
-                }
+                if (score > best_score) best_score = score;
+                if (best_score > alpha) alpha = best_score;
+                if (beta <= alpha) break;
             }
         }
         return best_score;
-
     }
     else {  // Ход ЧЕРНЫХ - ищем минимум
         int best_score = MAX_SCORE;
@@ -258,12 +248,11 @@ int minimax(Game_state* state, int depth, int max_depth, int is_maximizing) {
                 Game_state new_state = *state;
                 do_move(&new_state, temp_chain, len);
 
-                // Рекурсивный вызов - теперь ходят белые (максимизируем)
-                int score = minimax(&new_state, depth + 1, max_depth, 1);
+                int score = minimax(&new_state, depth + 1, max_depth, 1, alpha, beta);
 
-                if (score < best_score) {
-                    best_score = score;
-                }
+                if (score < best_score) best_score = score;
+                if (best_score < beta) beta = best_score;
+                if (beta <= alpha) break;
             }
         }
         else {
@@ -271,11 +260,11 @@ int minimax(Game_state* state, int depth, int max_depth, int is_maximizing) {
                 Game_state new_state = *state;
                 do_move(&new_state, &moves[k], 1);
 
-                int score = minimax(&new_state, depth + 1, max_depth, 1);
+                int score = minimax(&new_state, depth + 1, max_depth, 1, alpha, beta);
 
-                if (score < best_score) {
-                    best_score = score;
-                }
+                if (score < best_score) best_score = score;
+                if (best_score < beta) beta = best_score;
+                if (beta <= alpha) break;
             }
         }
         return best_score;
@@ -289,7 +278,6 @@ BestMove find_best_move(Game_state* game, Move* moves, int move_count, int depth
     best.index = -1;
     best.chain_len = 0;
 
-    // Для белых ищем максимум, для черных - минимум
     best.score = ai_is_white ? MIN_SCORE : MAX_SCORE;
 
     minimax_calls = 0;
@@ -341,14 +329,12 @@ BestMove find_best_move(Game_state* game, Move* moves, int move_count, int depth
             Game_state new_state = *game;
             do_move(&new_state, temp_chain, len);
 
-            // После хода ИИ ходит противник
             int next_is_maximizing = !ai_is_white;
-            int score = minimax(&new_state, 1, depth, next_is_maximizing);
+            int score = minimax(&new_state, 1, depth, next_is_maximizing, MIN_SCORE, MAX_SCORE);
 
             AI_LOG(CYAN "    Оценка: %d" RESET, score);
 
             if (ai_is_white) {
-                // Белые ищут максимум
                 if (score > best.score) {
                     best.score = score;
                     best.index = chain_index;
@@ -361,7 +347,6 @@ BestMove find_best_move(Game_state* game, Move* moves, int move_count, int depth
                 }
             }
             else {
-                // Черные ищут минимум
                 if (score < best.score) {
                     best.score = score;
                     best.index = chain_index;
@@ -397,10 +382,9 @@ BestMove find_best_move(Game_state* game, Move* moves, int move_count, int depth
             do_move(&new_state, &moves[k], 1);
 
             int next_is_maximizing = !ai_is_white;
-            int score = minimax(&new_state, 1, depth, next_is_maximizing);
+            int score = minimax(&new_state, 1, depth, next_is_maximizing, MIN_SCORE, MAX_SCORE);
 
             if (!safe) {
-                // Штраф за опасный ход
                 if (ai_is_white) {
                     score -= 200;
                 }
@@ -449,7 +433,6 @@ BestMove find_best_move(Game_state* game, Move* moves, int move_count, int depth
 
 // ==================== УРОВНИ СЛОЖНОСТИ ====================
 
-// Легкий уровень - случайные ходы
 static int ai_choose_easy(Move* moves, int count) {
     if (count == 0) return -1;
 
@@ -477,7 +460,6 @@ static int ai_choose_easy(Move* moves, int count) {
     }
 }
 
-// Средний уровень - глубина 2
 static int ai_choose_medium(Move* moves, int count, Game_state* game, int ai_is_white) {
     if (count == 0) return -1;
 
@@ -497,7 +479,6 @@ static int ai_choose_medium(Move* moves, int count, Game_state* game, int ai_is_
     return best.index;
 }
 
-// Сложный уровень - глубина 4
 static int ai_choose_hard(Move* moves, int count, Game_state* game, int ai_is_white) {
     if (count == 0) return -1;
 
@@ -527,7 +508,6 @@ int ai_choose_move(Move* moves, int count, Game_state* game, Difficulty difficul
         seeded = 1;
     }
 
-    // Проверяем, что ход действительно за ИИ
     int current_is_white = (game->current_player == PLAYER_WHITE);
     if (current_is_white != ai_is_white) {
         AI_LOG(RED "ОШИБКА: ИИ пытается ходить не в свой ход! (ИИ за %s, текущий %s)\n" RESET,
@@ -551,7 +531,6 @@ int ai_choose_move(Move* moves, int count, Game_state* game, Difficulty difficul
 // ==================== ПОЛУЧЕНИЕ ЦЕПОЧКИ ХОДОВ ====================
 
 int get_chain_by_index_ai(Move* moves, int count, int idx, Move* out_chain) {
-    // Проверка на наличие цепочек
     int has_chains = 0;
     for (int k = 0; k < count; k++) {
         if (moves[k].from_x == CHAIN_SENTINEL) {
@@ -566,12 +545,10 @@ int get_chain_by_index_ai(Move* moves, int count, int idx, Move* out_chain) {
         return 1;
     }
 
-    // Поиск цепочки по индексу
     int chain_num = 0;
     int i = 0;
 
     while (i < count) {
-        // Пропускаем sentinel маркеры
         while (i < count && moves[i].from_x == CHAIN_SENTINEL) i++;
         if (i >= count) break;
 
