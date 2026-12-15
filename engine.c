@@ -3,18 +3,18 @@
 #include <string.h>
 #include <stdio.h>
 
-static int is_own(State_cell c, Player p) {
+static inline int is_own(State_cell c, Player p) {
     if (p == PLAYER_WHITE) return c == WHITE_CH || c == WHITE_QUEEN;
     return c == BLACK_CH || c == BLACK_QUEEN;
 }
 
-static int is_enemy(State_cell c, Player p) {
+static inline int is_enemy(State_cell c, Player p) {
     if (p == PLAYER_WHITE) return c == BLACK_CH || c == BLACK_QUEEN;
     return c == WHITE_CH || c == WHITE_QUEEN;
 }
 
-static int in_bounds(int x, int y) {
-    return x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE;
+static inline int in_bounds(int x, int y) {
+    return (unsigned)x < BOARD_SIZE && (unsigned)y < BOARD_SIZE;
 }
 
 void init_game(Game_state *game) {
@@ -131,11 +131,47 @@ static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, 
 int get_valid_moves(Game_state* game, Move* moves, int max_moves) {
     Move path[MAX_CHAIN];
     int total = 0;
+    static const int dirs[4][2] = { {-1,-1},{-1,1},{1,-1},{1,1} };
 
-    // Поиск взятий — обходим только тёмные клетки (i + j нечётное)
     for (int i = 0; i < BOARD_SIZE && total < max_moves; i++) {
         for (int j = (i + 1) % 2; j < BOARD_SIZE && total < max_moves; j += 2) {
-            if (!is_own(game->board[i][j], game->current_player)) continue;
+            State_cell piece = game->board[i][j];
+            if (!is_own(piece, game->current_player)) continue;
+
+            int has_enemy = 0;
+            if (piece == WHITE_CH || piece == BLACK_CH) {
+                for (int d = 0; d < 4; d++) {
+                    int ex = i + dirs[d][0];
+                    int ey = j + dirs[d][1];
+                    if (in_bounds(ex, ey) && is_enemy(game->board[ex][ey], game->current_player)) {
+                        has_enemy = 1;
+                        break;
+                    }
+                }
+            }
+            else {
+                for (int d = 0; d < 4 && !has_enemy; d++) {
+                    int ex = i + dirs[d][0];
+                    int ey = j + dirs[d][1];
+                    while (in_bounds(ex, ey)) {
+                        State_cell cell = game->board[ex][ey];
+                        if (cell != EMPTY) {
+                            if (is_enemy(cell, game->current_player)) {
+                                // Проверяем, есть ли место для приземления
+                                int lx = ex + dirs[d][0];
+                                int ly = ey + dirs[d][1];
+                                if (in_bounds(lx, ly) && game->board[lx][ly] == EMPTY) {
+                                    has_enemy = 1;
+                                }
+                            }
+                            break;
+                        }
+                        ex += dirs[d][0];
+                        ey += dirs[d][1];
+                    }
+                }
+            }
+            if (!has_enemy) continue;
 
             total += find_jumps(game->board, game->current_player, i, j,
                 path, 0,
@@ -144,8 +180,6 @@ int get_valid_moves(Game_state* game, Move* moves, int max_moves) {
     }
 
     if (total > 0) return total;
-
-    static const int dirs[4][2] = { {-1,-1},{-1,1},{1,-1},{1,1} };
 
     // Обычные ходы — тоже только по тёмным клеткам
     for (int i = 0; i < BOARD_SIZE && total < max_moves; i++) {
