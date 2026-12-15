@@ -17,7 +17,7 @@ static inline int in_bounds(int x, int y) {
     return (unsigned)x < BOARD_SIZE && (unsigned)y < BOARD_SIZE;
 }
 
-void init_game(Game_state *game) {
+void init_game(Game_state* game) {
     game->current_player = PLAYER_WHITE;
     for (int i = 0; i < BOARD_SIZE; i++)
         for (int j = 0; j < BOARD_SIZE; j++)
@@ -34,9 +34,9 @@ void init_game(Game_state *game) {
                 game->board[i][j] = WHITE_CH;
 }
 
-static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, int x, int y,
-    Move *path, int depth, Move *out, int out_left) {
-    static const int dirs[4][2] = {{-1,-1},{-1,1},{1,-1},{1,1}};
+static int find_jumps(State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, int x, int y,
+    Move* path, int depth, Move* out, int out_left) {
+    static const int dirs[4][2] = { {-1,-1},{-1,1},{1,-1},{1,1} };
     State_cell piece = board[x][y];
     int written = 0;
     int any = 0;
@@ -45,8 +45,8 @@ static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, 
         int dx = dirs[d][0], dy = dirs[d][1];
 
         if (piece == WHITE_CH || piece == BLACK_CH) {
-            int ex = x + dx,    ey = y + dy;
-            int lx = x + 2*dx,  ly = y + 2*dy;
+            int ex = x + dx, ey = y + dy;
+            int lx = x + 2 * dx, ly = y + 2 * dy;
 
             if (!in_bounds(lx, ly))                    continue;
             if (!is_enemy(board[ex][ey], player))      continue;
@@ -54,14 +54,14 @@ static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, 
 
             State_cell saved_e = board[ex][ey];
             board[ex][ey] = EMPTY;
-            board[x][y]   = EMPTY;
+            board[x][y] = EMPTY;
             board[lx][ly] = piece;
 
-            path[depth] = (Move){x, y, lx, ly};
+            path[depth] = (Move){ x, y, lx, ly };
 
             int sub = find_jumps(board, player, lx, ly,
-                                 path, depth + 1,
-                                 out + written, out_left - written);
+                path, depth + 1,
+                out + written, out_left - written);
             if (sub == 0) {
                 int need = (depth + 1) + 1;
                 if (out_left - written >= need) {
@@ -70,16 +70,18 @@ static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, 
                     out[written].from_x = CHAIN_SENTINEL;
                     written++;
                 }
-            } else {
+            }
+            else {
                 written += sub;
             }
             any = 1;
 
             board[lx][ly] = EMPTY;
-            board[x][y]   = piece;
+            board[x][y] = piece;
             board[ex][ey] = saved_e;
 
-        } else {
+        }
+        else {
             int ex = x + dx, ey = y + dy;
             while (in_bounds(ex, ey) && board[ex][ey] == EMPTY) {
                 ex += dx; ey += dy;
@@ -93,14 +95,14 @@ static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, 
             // Приземляемся на любую клетку за врагом
             int lx = ex + dx, ly = ey + dy;
             while (in_bounds(lx, ly) && board[lx][ly] == EMPTY) {
-                board[x][y]   = EMPTY;
+                board[x][y] = EMPTY;
                 board[lx][ly] = piece;
 
-                path[depth] = (Move){x, y, lx, ly};
+                path[depth] = (Move){ x, y, lx, ly };
 
                 int sub = find_jumps(board, player, lx, ly,
-                                     path, depth + 1,
-                                     out + written, out_left - written);
+                    path, depth + 1,
+                    out + written, out_left - written);
                 if (sub == 0) {
                     int need = (depth + 1) + 1;
                     if (out_left - written >= need) {
@@ -109,13 +111,14 @@ static int find_jumps( State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, 
                         out[written].from_x = CHAIN_SENTINEL;
                         written++;
                     }
-                } else {
+                }
+                else {
                     written += sub;
                 }
                 any = 1;
 
                 board[lx][ly] = EMPTY;
-                board[x][y]   = piece;
+                board[x][y] = piece;
 
                 lx += dx; ly += dy;
             }
@@ -214,9 +217,80 @@ int get_valid_moves(Game_state* game, Move* moves, int max_moves) {
     return total;
 }
 
-static void apply_step(Game_state *game, Move m) {
+
+static inline int move_distance(Move m) {
+    int d = (int)m.to_x - (int)m.from_x;
+    return d < 0 ? -d : d;
+}
+
+void sort_moves(Game_state* game, Move* moves, int move_count) {
+    (void)game;
+    if (move_count <= 1) return;
+
+    int has_chains = 0;
+    for (int k = 0; k < move_count; k++) {
+        if (moves[k].from_x == CHAIN_SENTINEL) { has_chains = 1; break; }
+    }
+
+    if (has_chains) {
+        int blocks_start[MAX_MOVES];
+        int blocks_len[MAX_MOVES];
+        int nblocks = 0;
+
+        int i = 0;
+        while (i < move_count) {
+            while (i < move_count && moves[i].from_x == CHAIN_SENTINEL) i++;
+            if (i >= move_count) break;
+            int start = i;
+            int len = 0;
+            while (i < move_count && moves[i].from_x != CHAIN_SENTINEL) { i++; len++; }
+            blocks_start[nblocks] = start;
+            blocks_len[nblocks] = len;
+            nblocks++;
+        }
+
+        for (int a = 0; a < nblocks - 1; a++) {
+            for (int b = 0; b < nblocks - 1 - a; b++) {
+                if (blocks_len[b] < blocks_len[b + 1]) {
+                    int ts = blocks_start[b]; blocks_start[b] = blocks_start[b + 1]; blocks_start[b + 1] = ts;
+                    int tl = blocks_len[b];   blocks_len[b] = blocks_len[b + 1];   blocks_len[b + 1] = tl;
+                }
+            }
+        }
+
+        Move tmp[MAX_MOVES];
+        int out = 0;
+        for (int b = 0; b < nblocks; b++) {
+            int s = blocks_start[b];
+            int l = blocks_len[b];
+            for (int c = 0; c < l; c++) tmp[out++] = moves[s + c];
+            tmp[out].from_x = CHAIN_SENTINEL;
+            tmp[out].from_y = 0;
+            tmp[out].to_x = 0;
+            tmp[out].to_y = 0;
+            out++;
+        }
+        for (int k = 0; k < out; k++) moves[k] = tmp[k];
+        return;
+    }
+
+    
+    int left = 0;
+    for (int k = 0; k < move_count; k++) {
+        if (move_distance(moves[k]) > 1) {
+            if (k != left) {
+                Move t = moves[k]; moves[k] = moves[left]; moves[left] = t;
+            }
+            left++;
+        }
+    }
+}
+
+// ==================== ПРИМЕНЕНИЕ ХОДА ====================
+
+static void apply_step(Game_state* game, Move m) {
     int fx = m.from_x, fy = m.from_y;
-    int tx = m.to_x,   ty = m.to_y;
+    int tx = m.to_x, ty = m.to_y;
     int dx = (tx > fx) ? 1 : -1;
     int dy = (ty > fy) ? 1 : -1;
     int dist = (tx - fx) * dx;
@@ -227,8 +301,8 @@ static void apply_step(Game_state *game, Move m) {
 
     if (dist == 2) {
         game->board[fx + dx][fy + dy] = EMPTY;
-    } else if (dist > 2) {
-        // Дамка: ищем врага по пути
+    }
+    else if (dist > 2) {
         int cx = fx + dx, cy = fy + dy;
         while (cx != tx || cy != ty) {
             if (game->board[cx][cy] != EMPTY) {
@@ -240,22 +314,22 @@ static void apply_step(Game_state *game, Move m) {
     }
 }
 
-static void promote(Game_state *game, int x, int y) {
+static void promote(Game_state* game, int x, int y) {
     if (game->board[x][y] == WHITE_CH && x == 0)
         game->board[x][y] = WHITE_QUEEN;
     if (game->board[x][y] == BLACK_CH && x == BOARD_SIZE - 1)
         game->board[x][y] = BLACK_QUEEN;
 }
 
-void do_move(Game_state *game, Move *chain, int len) {
+void do_move(Game_state* game, Move* chain, int len) {
     for (int i = 0; i < len; i++)
         apply_step(game, chain[i]);
-    promote(game, chain[len-1].to_x, chain[len-1].to_y);
+    promote(game, chain[len - 1].to_x, chain[len - 1].to_y);
     game->current_player = (game->current_player == PLAYER_WHITE)
-                           ? PLAYER_BLACK : PLAYER_WHITE;
+        ? PLAYER_BLACK : PLAYER_WHITE;
 }
 
-int check_winner(Game_state *game) {
+int check_winner(Game_state* game) {
     int w = 0, b = 0;
     for (int i = 0; i < BOARD_SIZE; i++)
         for (int j = 0; j < BOARD_SIZE; j++) {
@@ -272,4 +346,3 @@ int check_winner(Game_state *game) {
 
     return 0;
 }
-

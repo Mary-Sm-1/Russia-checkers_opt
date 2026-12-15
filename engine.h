@@ -2,8 +2,8 @@
 #define COURSE_PROJECT_ENGINE_H
 
 #define BOARD_SIZE      8
-#define MAX_CHAIN       32   // длина цепочки
-#define MAX_MOVES       300  // все ходы
+#define MAX_CHAIN       32   
+#define MAX_MOVES       300  
 #define CHAIN_SENTINEL  255
 
 typedef enum {
@@ -32,14 +32,17 @@ typedef struct {
 } Move;
 
 // Расставить шашки в начальную позицию
-void init_game(Game_state *game);
+void init_game(Game_state* game);
 
-int  get_valid_moves(Game_state *game, Move *moves, int max_moves);
+int  get_valid_moves(Game_state* game, Move* moves, int max_moves);
+
+// Сортировка ходов для усиления альфа-бета (сначала взятия/дамки)
+void sort_moves(Game_state* game, Move* moves, int move_count);
 
 // Применить цепочку ходов длиной len и передать ход сопернику.
-void do_move(Game_state *game, Move *chain, int len);
+void do_move(Game_state* game, Move* chain, int len);
 
 //  1 — победа белых, -1 — победа чёрных, 0 — игра продолжается.
-int  check_winner(Game_state *game);
+int  check_winner(Game_state* game);
 
 #endif // COURSE_PROJECT_ENGINE_H

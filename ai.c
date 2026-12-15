@@ -156,7 +156,7 @@ int is_safe_move(Game_state* state, Move move) {
     }
 }
 
-// ==================== АЛГОРИТМ МИНИМАКС (С АЛЬФА-БЕТА) ====================
+// ==================== АЛГОРИТМ МИНИМАКС (С АЛЬФА-БЕТА И СОРТИРОВКОЙ) ====================
 int minimax(Game_state* state, int depth, int max_depth, int is_maximizing, int alpha, int beta) {
     minimax_calls++;
 
@@ -181,6 +181,9 @@ int minimax(Game_state* state, int depth, int max_depth, int is_maximizing, int 
         }
     }
 
+    // ОПТИМИЗАЦИЯ №2: сортировка ходов (взятия/дамки — первыми)
+    sort_moves(state, moves, move_count);
+
     int has_chains = 0;
     for (int k = 0; k < move_count; k++) {
         if (moves[k].from_x == CHAIN_SENTINEL) {
@@ -189,7 +192,7 @@ int minimax(Game_state* state, int depth, int max_depth, int is_maximizing, int 
         }
     }
 
-    if (is_maximizing) {  // Ход БЕЛЫХ - ищем максимум
+    if (is_maximizing) {
         int best_score = MIN_SCORE;
 
         if (has_chains) {
@@ -229,7 +232,7 @@ int minimax(Game_state* state, int depth, int max_depth, int is_maximizing, int 
         }
         return best_score;
     }
-    else {  // Ход ЧЕРНЫХ - ищем минимум
+    else {
         int best_score = MAX_SCORE;
 
         if (has_chains) {
