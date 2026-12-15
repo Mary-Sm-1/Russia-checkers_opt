@@ -132,8 +132,9 @@ int get_valid_moves(Game_state* game, Move* moves, int max_moves) {
     Move path[MAX_CHAIN];
     int total = 0;
 
+    // Поиск взятий — обходим только тёмные клетки (i + j нечётное)
     for (int i = 0; i < BOARD_SIZE && total < max_moves; i++) {
-        for (int j = 0; j < BOARD_SIZE && total < max_moves; j++) {
+        for (int j = (i + 1) % 2; j < BOARD_SIZE && total < max_moves; j += 2) {
             if (!is_own(game->board[i][j], game->current_player)) continue;
 
             total += find_jumps(game->board, game->current_player, i, j,
@@ -146,8 +147,9 @@ int get_valid_moves(Game_state* game, Move* moves, int max_moves) {
 
     static const int dirs[4][2] = { {-1,-1},{-1,1},{1,-1},{1,1} };
 
+    // Обычные ходы — тоже только по тёмным клеткам
     for (int i = 0; i < BOARD_SIZE && total < max_moves; i++) {
-        for (int j = 0; j < BOARD_SIZE && total < max_moves; j++) {
+        for (int j = (i + 1) % 2; j < BOARD_SIZE && total < max_moves; j += 2) {
             State_cell cell = game->board[i][j];
             if (!is_own(cell, game->current_player)) continue;
 
