@@ -1,0 +1,13 @@
+*.exe
+*.o
+*.out
+
+raw_profile*.txt
+
+debug.log
+games.log
+records.txt
+
+*.tmp
+*.swp
+*~

@@ -3,6 +3,15 @@
 
 #include "engine.h"
 
+typedef struct {
+    int index;
+    int score;
+    Move chain[MAX_CHAIN];
+    int chain_len;
+} BestMove;
+
+BestMove find_best_move(Game_state* game, Move* moves, int move_count, int depth, int ai_is_white);
+
 // Уровни сложности
 typedef enum {
     DIFFICULTY_EASY,

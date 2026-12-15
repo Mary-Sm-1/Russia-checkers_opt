@@ -20,13 +20,6 @@ static int ai_logging_enabled = 1;
 #define GREEN   "\033[32m"
 #define BOLD    "\033[1m"
 
-typedef struct {
-    int index;
-    int score;
-    Move chain[MAX_CHAIN];
-    int chain_len;
-} BestMove;
-
 static int minimax_calls = 0;
 static int leaf_evaluations = 0;
 
