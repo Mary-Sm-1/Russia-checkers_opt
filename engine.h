@@ -19,11 +19,13 @@ typedef enum {
     PLAYER_BLACK,
 } Player;
 
+// ОПТИМИЗАЦИЯ (машинно-независимая): клетка хранится в 1 байте, а не в enum
+typedef unsigned char Cell;
+
 typedef struct {
-    State_cell board[BOARD_SIZE][BOARD_SIZE];
+    Cell board[BOARD_SIZE][BOARD_SIZE];
     Player current_player;
 } Game_state;
-
 typedef struct {
     unsigned char from_x;
     unsigned char from_y;

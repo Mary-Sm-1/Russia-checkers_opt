@@ -199,7 +199,7 @@ static void draw_circle_ring(SDL_Renderer* r, int cx, int cy, int radius, int t)
     }
 }
 
-static void draw_piece_at(SDL_Renderer* r, State_cell type,
+static void draw_piece_at(SDL_Renderer* r, Cell type,
                            int cx, int cy, int radius, Uint8 alpha) {
     SDL_SetRenderDrawColor(r, 0, 0, 0, (Uint8)(80 * alpha / 255));
     draw_filled_circle(r, cx+3, cy+3, radius);
@@ -487,7 +487,7 @@ static void finish_move(GUI_State* gui) {
     // Превращение в дамку
     int lr = a->chain[a->chain_len-1].to_x;
     int lc = a->chain[a->chain_len-1].to_y;
-    State_cell* p = &gui->game.board[lr][lc];
+    Cell* p = &gui->game.board[lr][lc];
     if (*p == WHITE_CH && lr == 0)            *p = WHITE_QUEEN;
     if (*p == BLACK_CH && lr == BOARD_SIZE-1) *p = BLACK_QUEEN;
 
@@ -602,7 +602,7 @@ static void draw_pieces(GUI_State* gui) {
 
     for (int rr = 0; rr < BOARD_SIZE; rr++) {
         for (int rc = 0; rc < BOARD_SIZE; rc++) {
-            State_cell cell = gui->game.board[rr][rc];
+            Cell cell = gui->game.board[rr][rc];
             if (cell == EMPTY) continue;
             // Пропускаем движущуюся шашку
             if (a->phase == ANIM_MOVING && a->step == 0 &&

@@ -34,7 +34,7 @@ void init_game(Game_state* game) {
                 game->board[i][j] = WHITE_CH;
 }
 
-static int find_jumps(State_cell board[BOARD_SIZE][BOARD_SIZE], Player player, int x, int y,
+static int find_jumps(Cell board[BOARD_SIZE][BOARD_SIZE], Player player, int x, int y,
     Move* path, int depth, Move* out, int out_left) {
     static const int dirs[4][2] = { {-1,-1},{-1,1},{1,-1},{1,1} };
     State_cell piece = board[x][y];
