@@ -340,9 +340,54 @@ int check_winner(Game_state* game) {
     if (w == 0) return -1;
     if (b == 0) return  1;
 
-    Move buf[MAX_MOVES];
-    if (get_valid_moves(game, buf, MAX_MOVES) == 0)
+    // ОПТИМИЗАЦИЯ: вместо полной генерации ходов — проверка до первого хода
+    if (!has_any_move(game))
         return (game->current_player == PLAYER_WHITE) ? -1 : 1;
 
     return 0;
 }
+    // ==================== ЕСТЬ ЛИ ХОТЯ БЫ ОДИН ХОД ====================
+    // Условия те же, что в get_valid_moves: ход есть, если есть взятие
+    // или обычный ход на соседнюю клетку.
+    int has_any_move(Game_state* game){
+        static const int dirs[4][2] = { {-1,-1},{-1,1},{1,-1},{1,1} };
+        Player p = game->current_player;
+
+        for (int i = 0; i < BOARD_SIZE; i++) {
+            for (int j = (i + 1) % 2; j < BOARD_SIZE; j += 2) {
+                State_cell piece = game->board[i][j];
+                if (!is_own(piece, p)) continue;
+                int is_man = (piece == WHITE_CH || piece == BLACK_CH);
+
+                for (int d = 0; d < 4; d++) {
+                    int dx = dirs[d][0], dy = dirs[d][1];
+                    int nx = i + dx, ny = j + dy;
+                    if (!in_bounds(nx, ny)) continue;
+
+                    if (game->board[nx][ny] == EMPTY) {
+                        // обычный ход: шашка — только вперёд, дамка — в любую сторону
+                        if (!is_man) return 1;
+                        if (piece == WHITE_CH && dx == -1) return 1;
+                        if (piece == BLACK_CH && dx == 1)  return 1;
+                    }
+                    if (is_man) {
+                        // взятие шашкой (в любую сторону): враг рядом, за ним пусто
+                        if (is_enemy(game->board[nx][ny], p) && in_bounds(nx + dx, ny + dy) &&
+                            game->board[nx + dx][ny + dy] == EMPTY)
+                            return 1;
+                    }
+                    else {
+                        // взятие дамкой: первая фигура на диагонали — враг, за ним пусто
+                        int ex = nx, ey = ny;
+                        while (in_bounds(ex, ey) && game->board[ex][ey] == EMPTY) {
+                            ex += dx; ey += dy;
+                        }
+                        if (in_bounds(ex, ey) && is_enemy(game->board[ex][ey], p) &&
+                            in_bounds(ex + dx, ey + dy) && game->board[ex + dx][ey + dy] == EMPTY)
+                            return 1;
+                    }
+                }
+            }
+        }
+        return 0;
+    }

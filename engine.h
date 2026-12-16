@@ -45,4 +45,8 @@ void do_move(Game_state* game, Move* chain, int len);
 //  1 — победа белых, -1 — победа чёрных, 0 — игра продолжается.
 int  check_winner(Game_state* game);
 
+// Есть ли у текущего игрока хотя бы один ход (взятие или обычный ход).
+// Останавливается на первом найденном ходе, список ходов не строит.
+int  has_any_move(Game_state* game);
+
 #endif // COURSE_PROJECT_ENGINE_H

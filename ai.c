@@ -27,6 +27,10 @@ void enable_ai_logging(int enable) {
     ai_logging_enabled = enable;
 }
 
+// Счётчики последнего поиска (для стенда bench)
+int ai_last_minimax_calls(void) { return minimax_calls; }
+int ai_last_leaf_evaluations(void) { return leaf_evaluations; }
+
 // ==================== ОЦЕНКА ПОЗИЦИИ ====================
 int evaluate_position(Game_state* game) {
     int score = 0;
@@ -160,11 +164,10 @@ int is_safe_move(Game_state* state, Move move) {
 int minimax(Game_state* state, int depth, int max_depth, int is_maximizing, int alpha, int beta) {
     minimax_calls++;
 
-    int winner = check_winner(state);
-    if (winner == 1) return 100000 - depth;
-    if (winner == -1) return -100000 + depth;
-
+    // ОПТИМИЗАЦИЯ (алгоритмическая №2): однократная генерация ходов в узле.
     if (depth >= max_depth) {
+        if (!has_any_move(state))
+            return (state->current_player == PLAYER_WHITE) ? -100000 + depth : 100000 - depth;
         leaf_evaluations++;
         return evaluate_position(state);
     }
